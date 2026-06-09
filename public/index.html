@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>燕云十六声 · 本地配装计算器</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <h1>燕云十六声 · 本地配装计算器</h1>
+    <span class="badge">多线程版</span>
+</header>
+
+<div class="layout">
+<!-- 左侧配置面板 -->
+<aside class="sidebar">
+    <h2>配置</h2>
+
+    <div class="form-group">
+        <label>流派</label>
+        <select id="className">
+            <option value="鸣金影">鸣金影</option>
+            <option value="鸣金虹">鸣金虹</option>
+            <option value="裂石威">裂石威</option>
+            <option value="裂石钧">裂石钧</option>
+            <option value="裂石钧（纯唐）">裂石钧（纯唐）</option>
+            <option value="破竹尘">破竹尘</option>
+            <option value="破竹风">破竹风</option>
+            <option value="破竹鸢">破竹鸢</option>
+            <option value="牵丝玉">牵丝玉</option>
+            <option value="牵丝翊">牵丝翊</option>
+            <option value="牵丝霖">牵丝霖（奶）</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>弓箭类型</label>
+        <div class="radio-group">
+            <input type="radio" name="bow" id="bow-precision" value="precision">
+            <label for="bow-precision">精准</label>
+            <input type="radio" name="bow" id="bow-crit" value="crit" checked>
+            <label for="bow-crit">会心</label>
+            <input type="radio" name="bow" id="bow-intent" value="intent">
+            <label for="bow-intent">会意</label>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>套装</label>
+        <select id="setName">
+            <option value="">无套装</option>
+            <option value="玉斗">玉斗</option>
+            <option value="飞隼">飞隼</option>
+            <option value="时雨">时雨</option>
+            <option value="断岳">断岳</option>
+            <option value="烟柳">烟柳</option>
+            <option value="浣花">浣花</option>
+            <option value="燕归">燕归</option>
+            <option value="连星">连星</option>
+            <option value="撼天">撼天</option>
+            <option value="裁云">裁云</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>心法（最多4个，留空跳过）</label>
+        <select id="xinfa1"><option value="">— 心法1 —</option></select>
+        <select id="xinfa2" style="margin-top:4px"><option value="">— 心法2 —</option></select>
+        <select id="xinfa3" style="margin-top:4px"><option value="">— 心法3 —</option></select>
+        <select id="xinfa4" style="margin-top:4px"><option value="">— 心法4 —</option></select>
+    </div>
+
+    <div class="form-group">
+        <label>线程数</label>
+        <select id="threads">
+            <option value="2">2</option>
+            <option value="4">4</option>
+            <option value="8" selected>8</option>
+            <option value="12">12</option>
+            <option value="16">16</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>显示结果数</label>
+        <select id="topN">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+        </select>
+    </div>
+
+    <hr class="divider">
+
+    <div class="form-group">
+        <label>装备数据 JSON</label>
+        <div class="upload-area" id="uploadArea">
+            <div class="icon">📂</div>
+            <p>拖拽或点击上传<br>从调率站导出的 JSON 文件</p>
+            <input type="file" id="fileInput" accept=".json" style="display:none">
+        </div>
+        <div id="file-info"></div>
+    </div>
+
+    <div id="pool-preview" style="display:none">
+        <div class="slot-grid" id="slotGrid"></div>
+        <div class="total-count" id="totalCount"></div>
+    </div>
+
+    <button class="btn-start" id="btnStart" disabled>开始计算</button>
+
+    <div class="progress-section" id="progressSection">
+        <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-text" id="progressText">准备中...</div>
+    </div>
+</aside>
+
+<!-- 主内容区 -->
+<main class="main" id="main">
+    <div class="empty-state" id="emptyState">
+        <div class="icon">⚔️</div>
+        <p>上传装备 JSON 文件，配置流派后<br>点击「开始计算」</p>
+    </div>
+    <div id="resultsArea" style="display:none"></div>
+</main>
+</div>
+
+<script>
+const XINFA_LIST = ["剑气纵横","千营一呼","君臣药","山河绝韵","忘川绝响","扶摇直上","无名剑法","易水歌","花上月令","霜天百夜","三穷致知","凝神章","千丝蛊","千山法","大唐歌","威猛歌","孤忠不辞","征人归","心弥泥鱼","怒斩马","所恨年年","抗造大法","擒天势","断石之构","明晦同尘","春雷篇","杏花不见","灯儿亮","移经易武","穿喉决","纵地摘星","绳舟行木","逐狼心经","极乐泣血","相和歌","弦墨篇","风知意"];
+const SLOT_NAMES = { weapon1:"武器1", weapon2:"武器2", head:"头部", chest:"胸部", ring:"戒指", pendant:"挂件", legs:"腿部", hands:"手部" };
+const BOW_NAMES = { precision:"精准", crit:"会心", intent:"会意" };
+
+let equipData = null;
+let currentTaskId = null;
+let sseSource = null;
+let startTime = null;
+let timerInterval = null;
+
+// 填充心法下拉
+["xinfa1","xinfa2","xinfa3","xinfa4"].forEach(id => {
+    const sel = document.getElementById(id);
+    XINFA_LIST.forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name; opt.textContent = name;
+        sel.appendChild(opt);
+    });
+});
+
+// 文件上传
+const uploadArea = document.getElementById("uploadArea");
+const fileInput = document.getElementById("fileInput");
+uploadArea.addEventListener("click", () => fileInput.click());
+uploadArea.addEventListener("dragover", e => { e.preventDefault(); uploadArea.classList.add("drag-over"); });
+uploadArea.addEventListener("dragleave", () => uploadArea.classList.remove("drag-over"));
+uploadArea.addEventListener("drop", e => { e.preventDefault(); uploadArea.classList.remove("drag-over"); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener("change", e => handleFile(e.target.files[0]));
+
+function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        try {
+            const json = JSON.parse(e.target.result);
+            if (!json.equipData) throw new Error("缺少 equipData 字段，请从调率站重新导出");
+            equipData = json.equipData;
+            const info = document.getElementById("file-info");
+            info.innerHTML = `<span class="ok">✓ ${file.name}</span><br>装备数：${equipData.length} 件`;
+            updatePoolPreview();
+        } catch (err) {
+            document.getElementById("file-info").innerHTML = `<span style="color:#f44">✗ 文件格式错误：${err.message}</span>`;
+            equipData = null;
+            document.getElementById("btnStart").disabled = true;
+            document.getElementById("pool-preview").style.display = "none";
+        }
+    };
+    reader.readAsText(file);
+}
+
+function getConfig() {
+    const xinfa = ["xinfa1","xinfa2","xinfa3","xinfa4"].map(id => document.getElementById(id).value).filter(v => v);
+    return {
+        className: document.getElementById("className").value,
+        bow: document.querySelector('input[name="bow"]:checked').value,
+        setName: document.getElementById("setName").value,
+        xinfa,
+        threads: parseInt(document.getElementById("threads").value),
+        topN: parseInt(document.getElementById("topN").value),
+    };
+}
+
+function updatePoolPreview() {
+    if (!equipData) return;
+    const config = getConfig();
+    fetch("/api/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ equipData, config, previewOnly: true }),
+    }).then(r => r.json()).then(data => {
+        if (data.error) return;
+        const slotNames = ["weapon1","weapon2","head","chest","ring","pendant","legs","hands"];
+        const grid = document.getElementById("slotGrid");
+        grid.innerHTML = slotNames.map((s, i) =>
+            `${SLOT_NAMES[s]}: <span>${data.slotSizes[i]}</span>`
+        ).join(" ");
+        document.getElementById("totalCount").innerHTML =
+            `总组合数：<strong>${data.total.toLocaleString()}</strong>（${data.threadCount} 线程）`;
+        document.getElementById("pool-preview").style.display = "block";
+        document.getElementById("btnStart").disabled = false;
+    }).catch(() => {});
+}
+
+["className","setName"].forEach(id => document.getElementById(id).addEventListener("change", () => { if(equipData) updatePoolPreview(); }));
+document.querySelectorAll('input[name="bow"]').forEach(r => r.addEventListener("change", () => { if(equipData) updatePoolPreview(); }));
+
+// 开始计算
+document.getElementById("btnStart").addEventListener("click", startCalc);
+
+function startCalc() {
+    if (!equipData) return;
+    const config = getConfig();
+    document.getElementById("btnStart").disabled = true;
+    document.getElementById("progressSection").classList.add("visible");
+    document.getElementById("progressFill").style.width = "0%";
+    document.getElementById("progressText").textContent = "正在启动...";
+    document.getElementById("emptyState").style.display = "none";
+    document.getElementById("resultsArea").style.display = "none";
+    startTime = Date.now();
+
+    if (sseSource) { sseSource.close(); sseSource = null; }
+
+    fetch("/api/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ equipData, config }),
+    }).then(r => r.json()).then(data => {
+        if (data.error) { alert(data.error); document.getElementById("btnStart").disabled = false; return; }
+        currentTaskId = data.taskId;
+        const total = data.total;
+        sseSource = new EventSource(`/api/progress/${data.taskId}`);
+        timerInterval = setInterval(updateTimer, 1000);
+
+        sseSource.onmessage = e => {
+            const msg = JSON.parse(e.data);
+            if (msg.type === "progress") {
+                const pct = total > 0 ? (msg.checked / total * 100).toFixed(1) : 0;
+                document.getElementById("progressFill").style.width = pct + "%";
+                document.getElementById("progressText").textContent =
+                    `${Number(msg.checked).toLocaleString()} / ${total.toLocaleString()} (${pct}%)`;
+            } else if (msg.type === "done") {
+                clearInterval(timerInterval);
+                sseSource.close();
+                document.getElementById("progressFill").style.width = "100%";
+                const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+                document.getElementById("progressText").textContent =
+                    `完成！检查了 ${Number(msg.checked).toLocaleString()} 种组合，耗时 ${elapsed}s`;
+                renderResults(msg.topN, config, msg.checked, elapsed);
+                document.getElementById("btnStart").disabled = false;
+            } else if (msg.type === "error") {
+                clearInterval(timerInterval);
+                sseSource.close();
+                alert("计算出错：" + msg.message);
+                document.getElementById("btnStart").disabled = false;
+            }
+        };
+    }).catch(err => {
+        alert("请求失败：" + err.message);
+        document.getElementById("btnStart").disabled = false;
+    });
+}
+
+function updateTimer() {
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(0);
+    const m = Math.floor(elapsed / 60).toString().padStart(2, "0");
+    const s = (elapsed % 60).toString().padStart(2, "0");
+    const cur = document.getElementById("progressText").textContent;
+    if (!cur.includes("完成")) {
+        document.getElementById("progressText").textContent =
+            cur.replace(/ \| 耗时.*/, "") + ` | 耗时 ${m}:${s}`;
+    }
+}
+
+function renderResults(topN, config, checked, elapsed) {
+    const area = document.getElementById("resultsArea");
+    const slotOrder = ["weapon1","weapon2","head","chest","ring","pendant","legs","hands"];
+
+    let html = `<div class="results-header">
+        <h2>最佳配装结果</h2>
+        <span class="results-summary">${config.className} · ${BOW_NAMES[config.bow]}弓 · ${config.setName || "无套装"} · 检查 ${Number(checked).toLocaleString()} 种 · 耗时 ${elapsed}s</span>
+    </div>`;
+
+    if (!topN || topN.length === 0) {
+        html += `<div style="color:#9aa0a6;padding:40px;text-align:center">未找到有效结果，请检查装备数据和流派配置</div>`;
+    } else {
+        topN.forEach((build, idx) => {
+            const equips = build.equippedItems || {};
+            const rows = slotOrder.map(slot => {
+                const eq = equips[slot];
+                if (!eq) return `<div class="equip-row"><span class="equip-slot">${SLOT_NAMES[slot]}</span><span style="color:#555">—</span></div>`;
+                const isNeedChengyin = String(eq.id || "").includes("_chengyin") && !eq.isChengyin;
+                const tag = eq.isChengyin
+                    ? `<span class="equip-chengyin">(承音)</span>`
+                    : isNeedChengyin
+                    ? `<span class="equip-need-chengyin">(需承音)</span>`
+                    : "";
+                return `<div class="equip-row">
+                    <span class="equip-slot">${SLOT_NAMES[slot]}</span>
+                    <span class="equip-name">${eq.name || "—"}</span>${tag}
+                </div>`;
+            });
+
+            html += `<div class="result-card">
+                <div class="result-card-header">
+                    <span class="result-rank">Top ${idx + 1}</span>
+                    <span class="result-rate">${build.rate.toFixed(2)}%</span>
+                    <span class="result-meta">${BOW_NAMES[build.bow] || build.bow}弓</span>
+                </div>
+                <div class="result-equips">${rows.join("")}</div>
+            </div>`;
+        });
+    }
+
+    area.innerHTML = html;
+    area.style.display = "block";
+}
+</script>
+</body>
+</html>

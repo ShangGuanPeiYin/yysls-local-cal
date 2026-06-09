@@ -1,0 +1,12 @@
+{
+  "name": "yysls-local-cal",
+  "version": "1.0.0",
+  "description": "燕云十六声本地配装计算器（多线程版）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
